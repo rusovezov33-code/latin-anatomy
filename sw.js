@@ -1,5 +1,5 @@
 /* Латинская анатомия — service worker. Bump VERSION on every release. */
-const VERSION = "v16-hw-provotorova-2026-12-11";
+const VERSION = "v17-hw15dec-2026-12-11";
 const CACHE = "latin-anatomy-" + VERSION;
 const ASSETS = [
   "./",
