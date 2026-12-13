@@ -1,5 +1,5 @@
 /* Латинская анатомия — service worker. Bump VERSION on every release. */
-const VERSION = "v18-mus-2026-12-13";
+const VERSION = "v19-accent-2026-12-13";
 const CACHE = "latin-anatomy-" + VERSION;
 const ASSETS = [
   "./",

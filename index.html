@@ -477,7 +477,7 @@ const CS = (() => {
 
 function freshState() {
   return { v: 2, words: {}, lessons: {}, xp: 0, days: {}, bestStreak: 0, replayAt: {},
-    settings: { audio: true, autoplay: true, rate: 0.85, goal: 20, theme: "auto", voice: "" } };
+    settings: { audio: true, autoplay: true, rate: 0.85, goal: 20, theme: "auto", voice: "", tts: "ru", stress: true } };
 }
 let S = freshState();
 function load() {
@@ -605,29 +605,273 @@ function nextLesson() {
 }
 
 /* ---------- speech ---------- */
-const TTS = { ok: "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined", voices: [] };
+/* ACCENT-BEGIN */
+/* Латинское ударение + русская транскрипция для озвучки.
+   Источник правил — пособие Провоторовой (тема 1: «Ударение», суффиксы с. 8–9, ТУИС «Ударение», «Суффиксы»);
+   долгота гласных — словарь курса Stepik/Провоторова (знаки ā ă в tools/accent_marks.json). */
+(function (root) {
+  "use strict";
+  var MARK_BASE = { "ā": "a", "ē": "e", "ī": "i", "ō": "o", "ū": "u", "ȳ": "y", "ă": "a", "ĕ": "e", "ĭ": "i", "ŏ": "o", "ŭ": "u" };
+  var LONGM = "āēīōūȳ", SHORTM = "ăĕĭŏŭ";
+  var ACUTE = { a: "á", e: "é", i: "í", o: "ó", u: "ú", y: "ý" };
+  var STOPS = { b: 1, c: 1, d: 1, g: 1, p: 1, t: 1, ch: 1, ph: 1, th: 1 };
+  var MARKS = {}; // base word -> [marked forms]; filled by setMarks()
+  var OVERRIDE = {}; // base word -> { s: "penult"|"ante", why: "..." } — ручные решения (всегда ⚠)
+  function setMarks(m) { MARKS = m || {}; }
+  function setOverrides(o) { OVERRIDE = o || {}; }
+
+  function clean(s) { return String(s).toLowerCase().normalize("NFC").replace(/æ/g, "ae").replace(/œ/g, "oe"); }
+  function stripMarks(s) { return s.replace(/[āēīōūȳăĕĭŏŭ]/g, function (c) { return MARK_BASE[c]; }); }
+
+  /* разбор слова на единицы: V (гласный/дифтонг) и C (согласный/диграф) */
+  function parse(raw) {
+    var w = stripMarks(clean(raw)).replace(/[^a-z]/g, "");
+    var u = [], i = 0, n = w.length;
+    function isV(c) { return "aeiouy".indexOf(c) >= 0; }
+    while (i < n) {
+      var c = w[i], d = w.substr(i, 2), nx = w[i + 1];
+      if (c === "q" && nx === "u") { u.push({ k: "C", t: "qu", i: i, wt: 1 }); i += 2; continue; }
+      if (c === "g" && nx === "u" && i > 0 && w[i - 1] === "n" && i + 2 < n && isV(w[i + 2])) { u.push({ k: "C", t: "gu", i: i, wt: 1 }); i += 2; continue; }
+      if (d === "ch" || d === "ph" || d === "th" || d === "rh") { u.push({ k: "C", t: d, i: i, wt: 1 }); i += 2; continue; }
+      if (c === "x" || c === "z") { u.push({ k: "C", t: c, i: i, wt: 2 }); i++; continue; }
+      if (c === "h") { u.push({ k: "C", t: "h", i: i, wt: 0 }); i++; continue; }
+      if (c === "j" || (c === "i" && i === 0 && nx && isV(nx))) { u.push({ k: "C", t: c, i: i, wt: 1 }); i++; continue; }
+      if (isV(c)) {
+        var diph = d === "ae" || d === "oe" || d === "au" || (d === "eu" && !/^eu(s|m)?$/.test(w.slice(i)));
+        // «-eus/-eum» (-e-us, -e-um) — не дифтонг; «eu» в греческих корнях (pleura, neuro) — дифтонг
+        if (d === "eu" && /^eu(s|m)$/.test(w.slice(i))) diph = false;
+        if (diph) { u.push({ k: "V", t: d, i: i, diph: true }); i += 2; } else { u.push({ k: "V", t: c, i: i, diph: false }); i++; }
+        continue;
+      }
+      u.push({ k: "C", t: c, i: i, wt: 1 }); i++;
+    }
+    return { w: w, u: u, nuc: u.map(function (x, j) { return x.k === "V" ? j : -1; }).filter(function (j) { return j >= 0; }) };
+  }
+
+  /* долгота гласной в позиции pi (индекс в слове) по знакам курса: 'L' | 'S' | null | 'X' (формы противоречат) */
+  function courseQuant(base, charIdx) {
+    var forms = MARKS[base]; if (!forms) return null;
+    var got = {};
+    forms.forEach(function (f) {
+      f = f.normalize("NFC");
+      if (stripMarks(f).length !== base.length) return;
+      var ch = f[charIdx];
+      if (LONGM.indexOf(ch) >= 0) got.L = 1; else if (SHORTM.indexOf(ch) >= 0) got.S = 1;
+    });
+    if (got.L && got.S) return "X";
+    return got.L ? "L" : got.S ? "S" : null;
+  }
+
+  /* суффиксные правила пособия (с. 8–9; ТУИС «Суффиксы»): [regexp, 'L'|'S', описание, adjOnly] */
+  var SUFFIX = [
+    [/ur(a)$/, "L", "-ūr-(a) долгий"],
+    [/(cul|ul|ol)(us|um|a|i)$/, "S", "-ul-/-cul-/-ol- краткие"],
+    [/os(us|um|a)$/, "L", "-ōs- долгий"],
+    [/in(us|um|a)$/, "L", "-īn- долгий", true],
+    [/at(us|um|a)$/, "L", "-āt- долгий", true],
+    [/al(is|e)$/, "L", "-āl- долгий"],
+    [/ar(is|e)$/, "L", "-ār- долгий"],
+    [/ic(us|um|a)$/, "S", "-ĭc- краткий"],
+    [/itas$/, "S", "-ĭtas краткий (пособие: Tuberosĭtas)"]
+  ];
+
+  function stressInfo(raw, adj) {
+    var P = parse(raw), r = stressRaw(P, adj);
+    r.ci = r.idx >= 0 ? P.u[r.idx].i : -1; // idx — номер единицы-гласной, ci — позиция буквы в слове
+    return r;
+  }
+  function stressRaw(P, adj) {
+    var n = P.nuc.length, base = P.w;
+    if (n === 0) return { idx: -1, basis: "none", why: "" };
+    if (n === 1) return { idx: P.nuc[0], basis: "mono", why: "односложное" };
+    if (n === 2) return { idx: P.nuc[0], basis: "di", why: "двусложное: на 1-й слог" };
+    var pn = P.nuc[n - 2], ante = P.nuc[n - 3];
+    var pu = P.u[pn];
+    var between = P.u.slice(pn + 1, P.nuc[n - 1]);
+    var o = OVERRIDE[base];
+    if (o) return { idx: o.s === "penult" ? pn : ante, basis: "override", why: o.why, warn: true };
+    if (pu.diph) return { idx: pn, basis: "rule", why: "дифтонг" };
+    var w = between.reduce(function (a, x) { return a + x.wt; }, 0);
+    var onlyCons = between.filter(function (x) { return x.wt > 0; });
+    if (between.length === 0 || onlyCons.length === 0) {
+      var qh = courseQuant(base, pu.i); // греческое -ē- (pharyngēus) долгое, латинское -ĕ- краткое: знак из словаря курса
+      if (qh === "L") return { idx: pn, basis: "course", why: "долгая по словарю курса (знак ē), несмотря на гласную после" };
+      if (qh === "S") return { idx: ante, basis: "course", why: "краткая по словарю курса (знак ĕ)" };
+      return { idx: ante, basis: "rule", why: "гласная перед гласной краткая" };
+    }
+    if (onlyCons.length === 2 && STOPS[onlyCons[0].t] && /^[lr]$/.test(onlyCons[1].t) && onlyCons[0].wt === 1) return { idx: ante, basis: "rule", why: "muta cum liquida (пособие: «почти всегда» краткая)", mcl: true, warn: base !== "vertebra" };
+    if (w >= 2) return { idx: pn, basis: "rule", why: "гласная перед двумя согласными/x/z долгая" };
+    // одна согласная: долгота «проверяется по словарю» → знаки курса, затем суффиксы
+    var q = courseQuant(base, pu.i);
+    if (q === "L") return { idx: pn, basis: "course", why: "долгая по словарю курса (знак ā)" };
+    if (q === "S") return { idx: ante, basis: "course", why: "краткая по словарю курса (знак ă)" };
+    var conflict = q === "X";
+    for (var k = 0; k < SUFFIX.length; k++) {
+      var s = SUFFIX[k]; if (s[3] && !adj) continue;
+      if (s[0].test(base)) return { idx: s[1] === "L" ? pn : ante, basis: "suffix", why: s[2] + (conflict ? "; ⚠ знаки в курсе противоречат (ĭ и ī)" : ""), warn: conflict };
+    }
+    return { idx: ante, basis: "unknown", why: "долгота предпоследнего слога не подтверждена", warn: true, q: q };
+  }
+
+  function accentWord(raw, adj) {
+    var P = parse(raw), si = stressInfo(raw, adj);
+    var out = "", k;
+    var src = clean(raw);
+    // строим строку с акутом на исходных буквах (знаки долготы убираем)
+    var base = stripMarks(src).replace(/[^a-z]/g, "");
+    var pos = si.ci;
+    var s = "";
+    for (k = 0; k < base.length; k++) {
+      var ch = base[k];
+      s += (k === pos && ACUTE[ch]) ? ACUTE[ch] : ch;
+    }
+    return s;
+  }
+
+
+  /* ---------- русская транскрипция ---------- */
+  function ruWord(raw, adj) {
+    var P = parse(raw), si = stressInfo(raw, adj), u = P.u, out = "", i, cur;
+    var greek = /ph|th|ch|rh|y|sma$/.test(P.w);
+    function isVU(x) { return x && x.k === "V"; }
+    var AC = "\u0301";
+    function vowelRu(x, j) {
+      var t = x.t;
+      if (t === "ae" || t === "oe") return "э";
+      if (t === "au") return "ау";
+      if (t === "eu") return "эу";
+      if (t === "a") return "а"; if (t === "o") return "о"; if (t === "u") return "у";
+      if (t === "i" || t === "y") return "и";
+      if (t === "e") return j === 0 ? "э" : "е";
+      return t;
+    }
+    for (i = 0; i < u.length; i++) {
+      var x = u[i], nx = u[i + 1], pv = u[i - 1], r = "";
+      if (x.k === "V") {
+        r = vowelRu(x, i);
+      } else {
+        var t = x.t;
+        switch (t) {
+          case "qu": r = "кв"; break;
+          case "gu": r = "гв"; break;
+          case "ch": r = "х"; break; case "ph": r = "ф"; break; case "th": r = "т"; break; case "rh": r = "р"; break;
+          case "x": r = "кс"; break; case "z": r = "з"; break; case "h": r = "х"; break;
+          case "j": case "i": // согласное i/j
+            if (i === 0 && nx && isVU(nx)) { // jugularis → югуля́рис
+              var vt = nx.t;
+              r = vt === "a" ? "я" : vt === "u" ? "ю" : vt === "e" ? "е" : vt === "o" ? "йо" : "й" + vowelRu(nx, i + 1);
+              if (si.ci === nx.i) r = r[0] + AC + r.slice(1);
+              out += r; i++; continue;
+            }
+            r = "й"; break;
+          case "c": {
+            var nn = nx && (nx.k === "V" ? nx.t : nx.t[0]);
+            r = (nx && nx.k === "V" && /^(e|i|y|ae|oe)$/.test(nx.t)) ? "ц" : "к";
+            break;
+          }
+          case "s": {
+            var prevV = pv && isVU(pv), nextV = nx && isVU(nx);
+            if (prevV && nextV) r = "з";
+            else if (prevV && nx && (nx.t === "m" || nx.t === "n") && greek) r = "з";
+            else r = "с";
+            break;
+          }
+          case "t": {
+            var nn2 = u[i + 2];
+            if (nx && nx.k === "V" && nx.t === "i" && nn2 && isVU(nn2) && !(pv && (pv.t === "s" || pv.t === "x" || pv.t === "t"))) r = "ц"; else r = "т";
+            break;
+          }
+          case "l": {
+            if (nx && nx.k === "V") {
+              if (nx.t === "u" && !(pv && pv.t === "l")) { // lu → лю (musculus → мускулюс)
+                var rr = "лю";
+                if (si.ci === nx.i) rr = "лю" + AC;
+                out += rr; i++; continue;
+              }
+              if (nx.t === "a" && si.ci === nx.i && pv && pv.k === "V" && pv.t === "u") { // ударное la → ля (jugularis → югуля́рис)
+                out += "ля" + AC; i++; continue;
+              }
+              r = "л";
+            } else if (nx && nx.t === "l") r = "л";
+            else r = "ль";
+            break;
+          }
+          case "b": r = "б"; break; case "d": r = "д"; break; case "f": r = "ф"; break; case "g": r = "г"; break;
+          case "k": r = "к"; break; case "m": r = "м"; break; case "n": r = "н"; break; case "p": r = "п"; break;
+          case "r": r = "р"; break; case "v": r = "в"; break; case "w": r = "в"; break;
+          default: r = t;
+        }
+      }
+      if (x.k === "V" && si.ci === x.i) r = r[0] + AC + r.slice(1);
+      out += r;
+    }
+    return out;
+  }
+
+  function mapWords(str, fn) { return String(str).split(/(\s+)/).map(function (p) { return /^\s*$/.test(p) ? p : fn(p); }).join(""); }
+  function strip(p) { return p.replace(/[()]/g, ""); }
+  /* adj: слово — прилагательное (суффиксы -īn-/-āt- только у прилагательных) */
+  function accentLatin(str, adj) { return mapWords(strip(str), function (p) { return /[a-zæœ]/i.test(p) ? accentWord(p, adj) : p; }); }
+  function transcribe(str, adj) { return mapWords(strip(str), function (p) { return /[a-zæœ]/i.test(p) ? ruWord(p, adj) : p; }); }
+  function words(str) { return strip(str).split(/\s+/).filter(function (p) { return /[a-zæœ]/i.test(p); }); }
+  function infoAll(str, adj) { return words(str).map(function (p) { var si = stressInfo(p, adj); return { w: p, basis: si.basis, why: si.why, warn: !!si.warn }; }); }
+  function stripAccents(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC"); }
+
+  var API = { setMarks: setMarks, setOverrides: setOverrides, parse: parse, stressInfo: stressInfo, accentLatin: accentLatin, transcribe: transcribe, infoAll: infoAll, stripAccents: stripAccents, courseQuant: courseQuant };
+  if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LatAccent = API;
+})(typeof window !== "undefined" ? window : globalThis);
+
+LatAccent.setMarks({"a":["ā"],"abdomen":["abdōmen"],"abdominalis":["abdominālis"],"acetabulum":["acetabŭlum"],"acis":["ācis"],"acquisitus":["acquisītus"],"acromialis":["acromiālis"],"acusticus":["acustĭcus"],"ae":["aē"],"aegrotus":["aegrōtus"],"aequalis":["aequālis"],"al":["āl"],"alaris":["alāris"],"alveolaris":["alveolāris"],"alveolus":["alveŏlus"],"analis":["anālis"],"angulus":["angŭlus"],"apertura":["apertūra"],"apicalis":["apicālis"],"ar":["ār"],"arteriola":["arteriŏla"],"arteriosus":["arteriōsus"],"articularis":["articulāris"],"at":["āt"],"atis":["ātis","ătis"],"atrioventricularis":["atrioventriculāris"],"auditivus":["auditīvus"],"auricula":["auricŭla"],"auricularis":["auriculāris"],"biliaris":["biliāris"],"brachialis":["brachiālis"],"buccalis":["buccālis"],"buccinator":["buccinātor"],"canaliculus":["canalicŭlus"],"canalis":["canālis"],"caninus":["canīnus"],"cardiacus":["cardiăcus"],"cardiovascularis":["cardiovasculāris"],"caroticus":["carotĭcus"],"cartilagineus":["cartilaginĕus"],"cartilago":["cartilāgo"],"cavernosus":["cavernōsus"],"cavitas":["cavĭtas"],"cerebralis":["cerebrālis"],"cerebrum":["cerĕbrum"],"cervicalis":["cervicālis"],"ciliaris":["ciliāris"],"cingulum":["cingŭlum"],"cipitis":["cipĭtis"],"circulus":["circŭlus"],"clavicula":["clavicŭla"],"clavicularis":["claviculāris"],"coccygeus":["coccygēus"],"commissura":["commissūra"],"communis":["commūnis"],"conjunctiva":["conjunctīva"],"corona":["corōna"],"corrugator":["corrugātor"],"corticalis":["corticālis"],"costalis":["costālis"],"cranialis":["craniālis"],"cruciatus":["cruciātus"],"curvatura":["curvatūra"],"dentalis":["dentālis"],"diaphragmaticus":["diaphragmatĭcus"],"digitorum":["digitōrum"],"digitus":["digĭtus"],"discipulus":["discipŭlus"],"distalis":["distālis"],"duodenum":["duodēnum"],"e":["ē","ĕ"],"encephalon":["encephălon"],"enis":["ēnis"],"era":["ĕra"],"erebralis":["erebrālis"],"eris":["ĕris","ēris"],"erum":["ĕrum"],"ethmoidalis":["ethmoidālis"],"etis":["ĕtis"],"extremitas":["extremĭtas"],"facialis":["faciālis"],"felicitas":["felicĭtas"],"femininus":["feminīnus"],"femoralis":["femorālis"],"fibrosus":["fibrōsus"],"fibula":["fibŭla"],"fibularis":["fibulāris"],"fissura":["fissūra"],"flexor":["flexōr"],"flexura":["flexūra"],"foramen":["forāmen"],"fossula":["fossŭla"],"frontalis":["frontālis"],"gastricus":["gastrĭcus"],"gastroduodenalis":["gastroduodenālis"],"genitalis":["genitālis"],"gingiva":["gingīva"],"gingivalis":["gingivālis"],"glandula":["glandŭla"],"glandularis":["glandulāris"],"gluteus":["glutēus"],"hepaticus":["hepatĭcus"],"hiatus":["hiātus"],"horizontalis":["horizontālis"],"humerus":["humĕrus"],"i":["ĭ"],"ic":["ĭc"],"icis":["ĭcis","īcis"],"idis":["ĭdis"],"iliacus":["iliăcus"],"in":["īn"],"incisivus":["incisīvus"],"incisura":["incisūra"],"inis":["ĭnis"],"insula":["insŭla"],"intestinalis":["intestinālis"],"intestinum":["intestīnum"],"ischiadicus":["ischiadĭcus"],"itis":["ĭtis"],"jejunum":["jejūnum"],"jugularis":["jugulāris"],"junctura":["junctūra"],"labialis":["labiālis"],"lacrimalis":["lacrimālis"],"lamina":["lamĭna"],"laryngeus":["laryngēus"],"lateralis":["laterālis"],"latissimus":["latissĭmus"],"levator":["levātor"],"lingualis":["linguālis"],"lobaris":["lobāris"],"longissimus":["longissĭmus"],"longitudinalis":["longitudinālis"],"lumbalis":["lumbālis"],"lymphaticus":["lymphatĭcus"],"mandibula":["mandibŭla"],"mandibularis":["mandibulāris"],"masculinus":["masculīnus"],"masseter":["massēter"],"maxillaris":["maxillāris"],"maximus":["maxĭmus"],"meatus":["meātus"],"medialis":["mediālis"],"medianus":["mediānus"],"membrana":["membrāna"],"membranaceus":["membranacēus"],"mentalis":["mentālis"],"minimus":["minĭmus"],"molaris":["molāris"],"mucosa":["mucōsa"],"mucosus":["mucōsus"],"muscularis":["musculāris"],"musculus":["muscŭlus"],"nasalis":["nasālis"],"navicularis":["naviculāris"],"nervosus":["nervōsus"],"obliquus":["oblīquus"],"oblongatus":["oblongātus"],"occipitalis":["occipitālis"],"occipitotemporalis":["occipitotemporālis"],"occiput":["occĭput"],"oculus":["ocŭlus"],"oesophageus":["oesophagēus"],"oesophagus":["oesophăgus"],"olecranon":["olecrănon"],"onis":["ōnis"],"ophthalmicus":["ophthalmĭcus"],"opticus":["optĭcus"],"or":["ōr"],"orbita":["orbĭta"],"orbitalis":["orbitālis"],"organon":["orgănon"],"organum":["orgănum"],"oris":["ōris"],"orum":["ōrum"],"os":["ōs"],"ovalis":["ovālis"],"palatinus":["palatīnus","palātīnus"],"palatum":["palātum"],"palmaris":["palmāris"],"palpebra":["palpĕbra"],"parietalis":["parietālis"],"pelvicus":["pelvĭcus"],"perineum":["perinēum"],"peritonealis":["peritoneālis"],"peritoneum":["peritonēum"],"peroneus":["peronēus"],"perpendicularis":["perpendiculāris"],"petrosus":["petrōsus"],"phalangeus":["phalangēus"],"pharyngeus":["pharyngēus"],"phrenicus":["phrenĭcus"],"plantaris":["plantāris"],"premolaris":["premolāris"],"pulmonalis":["pulmonālis"],"pyloricus":["pylorĭcus"],"pylorus":["pylōrus"],"pyramis":["pyrămis"],"quadratus":["quadrātus"],"quadriceps":["quadrĭceps"],"radialis":["radiālis"],"rectovaginalis":["rectovaginālis"],"renalis":["renālis"],"retinaculum":["retinacŭlum"],"rotator":["rotātor"],"sacralis":["sacrālis"],"sacrococcygeus":["sacrococcygēus"],"sacrolumbalis":["sacrolumbālis"],"scalenus":["scalēnus"],"scapula":["scapŭla"],"scapularis":["scapulāris"],"semilunaris":["semilunāris"],"serosus":["serōsus"],"serotinus":["serotĭnus","serotīnus"],"sitas":["sĭtas"],"skeleton":["skelĕton"],"sphenoidalis":["sphenoidālis"],"spinalis":["spinālis"],"spinosus":["spinōsus"],"squamosus":["squamōsus"],"sternalis":["sternālis"],"stylopharyngeus":["stylopharyngēus"],"sublingualis":["sublinguālis"],"submucosus":["submucōsus"],"superficialis":["superficiālis"],"supremus":["suprēmus"],"sutura":["sutūra"],"synchondrosis":["synchondrōsis"],"syndesmosis":["syndesmōsis"],"synovialis":["synoviālis"],"systema":["systēma"],"temporalis":["temporālis"],"thalamus":["thalămus"],"thoracicus":["thoracĭcus"],"thyrocervicalis":["thyrocervicālis"],"tibialis":["tibiālis"],"tonsillaris":["tonsillāris"],"trachea":["trachēa"],"trigeminus":["trigemĭnus"],"trigonum":["trigōnum"],"trochantericus":["trochanterĭcus"],"trochlearis":["trochleāris"],"tuberculorum":["tuberculōrum"],"tuberculum":["tubercŭlum"],"tuberositas":["tuberosĭtas"],"tunica":["tunĭca"],"tympanicus":["tympanĭcus"],"tympanum":["tympănum"],"ucis":["ūcis"],"ulnaris":["ulnāris"],"ur":["ūr"],"ureter":["urēter"],"uretericus":["ureterĭcus"],"uterinus":["uterīnus"],"uterus":["utĕrus"],"vagina":["vagīna"],"vaginalis":["vaginālis"],"valvula":["valvŭla"],"venosus":["venōsus"],"ventralis":["ventrālis"],"ventriculus":["ventricŭlus"],"venula":["venŭla"],"vertebra":["vertĕbra"],"vertebralis":["vertebrālis"],"vesica":["vesīca"],"vestibulum":["vestibŭlum"],"zygoma":["zygōma"],"zygomaticus":["zygomatĭcus"]});
+LatAccent.setOverrides({"membranaceus":{"s":"ante","why":"в словаре курса Stepik знак ē (membranacēus), в таблице пособия с. 27 знака нет; по правилу и по суффиксу -ĕ- (латинская основа) гласная краткая"}});
+/* ACCENT-END */
+const TTS = { ok: "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined", voices: [], ru: [] };
 function pickVoices() {
   if (!TTS.ok) return;
   const all = speechSynthesis.getVoices() || [];
-  const rank = v => { const l = (v.lang || "").toLowerCase(); return l.startsWith("la") ? 0 : l.startsWith("it") ? 1 : l.startsWith("es") ? 2 : 9; };
+  const lang = v => (v.lang || "").toLowerCase().replace("_", "-");
+  const rank = v => { const l = lang(v); return l.startsWith("la") ? 0 : l.startsWith("it") ? 1 : l.startsWith("es") ? 2 : 9; };
   TTS.voices = all.filter(v => rank(v) < 9).sort((a, b) => rank(a) - rank(b) || (b.localService - a.localService));
+  // русские голоса: «Милена» (iOS) первой, затем остальные
+  const rrank = v => /milena|милена/i.test(v.name || "") ? 0 : /premium|enhanced|улучшен/i.test(v.name || "") ? 1 : v.localService ? 2 : 3;
+  TTS.ru = all.filter(v => lang(v).startsWith("ru")).sort((a, b) => rrank(a) - rrank(b));
   TTS.all = all;
 }
 if (TTS.ok) { pickVoices(); speechSynthesis.onvoiceschanged = () => { pickVoices(); if (curTab === "stats") renderStats(); }; }
+function isAdjW(w) { return w.kind === "adj" || w.kind === "phrase"; }
+// латинское слово с акутом над ударной гласной (только для показа; сравнение ответов акценты игнорирует)
+function accHead(w) {
+  if (w._ah === undefined) { try { w._ah = LatAccent.accentLatin(w.kind === "phrase" ? w.lat : w.head, isAdjW(w)); } catch (e) { w._ah = w.head; } }
+  return w._ah;
+}
+// русское чтение с ударением (U+0301 после ударной гласной)
+function ruText(w) {
+  if (w._ru === undefined) { try { w._ru = LatAccent.transcribe(w.kind === "phrase" ? w.lat : w.head, isAdjW(w)); } catch (e) { w._ru = ""; } }
+  return S.settings.stress === false ? w._ru.replace(/\u0301/g, "") : w._ru;
+}
 function speakText(w) {
-  // read the word itself, not the grammar tail («lingua, ae f» → «lingua»)
+  // латынь как есть (режим «итальянский голос»): слово без грамматического хвоста («lingua, ae f» → «lingua»)
   return (w.kind === "phrase" ? w.lat : w.head).replace(/[()]/g, "");
 }
+function ttsMode() { return S.settings.tts === "it" ? "it" : "ru"; }
 function speak(w) {
   if (!TTS.ok || !S.settings.audio) return;
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(speakText(w));
     if (!TTS.all || !TTS.all.length) pickVoices();
     const all = TTS.all || [];
-    let v = all.find(v => v.voiceURI === S.settings.voice) || TTS.voices[0]
-      || all.find(v => /^ru/i.test(v.lang || "")) || all.find(v => v.default) || all[0];
-    if (v) { u.voice = v; u.lang = v.lang; }
+    const u = new SpeechSynthesisUtterance("");
+    let v = null;
+    if (ttsMode() === "ru") {
+      u.text = ruText(w) || speakText(w);
+      v = TTS.ru.find(x => x.voiceURI === S.settings.voice) || TTS.ru[0] || null;
+      u.lang = v ? v.lang : "ru-RU"; // русского голоса нет — браузер подберёт сам
+    } else {
+      u.text = speakText(w);
+      v = all.find(x => x.voiceURI === S.settings.voice && !/^ru/i.test(x.lang || "")) || TTS.voices[0]
+        || all.find(x => /^ru/i.test(x.lang || "")) || all.find(x => x.default) || all[0];
+      if (v) u.lang = v.lang;
+    }
+    if (v) u.voice = v;
     u.rate = S.settings.rate || 0.85;
     u.volume = 1;
     if (speechSynthesis.paused) speechSynthesis.resume();
@@ -687,8 +931,8 @@ function distractors(w, n, mode = "rus") {
   return out;
 }
 function norm(s) {
-  return s.toLowerCase().replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/[āăáàâ]/g, "a").replace(/[ēĕéèê]/g, "e").replace(/[īĭíìî]/g, "i")
-    .replace(/[ōŏóòô]/g, "o").replace(/[ūŭúùû]/g, "u").replace(/[ȳ]/g, "y").replace(/[()]/g, "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/[āăáàâ]/g, "a").replace(/[ēĕéèê]/g, "e").replace(/[īĭíìî]/g, "i")
+    .replace(/[ōŏóòô]/g, "o").replace(/[ūŭúùû]/g, "u").replace(/[ȳýÿ]/g, "y").replace(/[()]/g, "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 function typedOk(w, val) {
   const v = norm(val); if (!v) return false;
@@ -708,7 +952,7 @@ function lev(a, b) {
 }
 const GENDER = { m: "мужской", f: "женский", n: "средний" };
 function latHTML(w, big) {
-  return `<span class="lat ${big ? "big" : ""}">${esc(w.head)}</span>${w.gram ? `<span class="gram">, ${esc(w.gram)}</span>` : ""}`;
+  return `<span class="lat ${big ? "big" : ""}">${esc(accHead(w))}</span>${w.gram ? `<span class="gram">, ${esc(w.gram)}</span>` : ""}`;
 }
 
 /* ---------- tabs ---------- */
@@ -850,7 +1094,7 @@ function renderStats() {
   const days = []; for (let i = 6; i >= 0; i--) days.push(addDays(new Date(), -i));
   const mx = Math.max(S.settings.goal, ...days.map(d => S.days[dayKey(d)] || 0));
   const wd = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
-  const voices = TTS.ok ? (TTS.all || []) : [];
+  const voices = !TTS.ok ? [] : ttsMode() === "ru" ? (TTS.ru || []) : (TTS.all || []);
   let h = `<div class="stats-layout"><div>
     <h2 class="sec">Итоги</h2>
     <div class="stat-grid">
@@ -867,10 +1111,12 @@ function renderStats() {
   </div><div>
     <h2 class="sec">Настройки</h2>
     <div class="card settings">
-      <div class="set"><label for="sAudio">Озвучка латыни<small>${TTS.ok ? (TTS.voices.length ? "Голос: " + esc(TTS.voices[0].name) : "Нет итальянского голоса — читаю голосом по умолчанию. Лучше установить Italiano в настройках синтеза речи") : "Браузер не поддерживает озвучку"}</small></label>
+      <div class="set"><label for="sAudio">Озвучка латыни<small>${!TTS.ok ? "Браузер не поддерживает озвучку" : ttsMode() === "ru" ? (TTS.ru.length ? "Русское чтение с ударением · голос: " + esc((TTS.ru.find(v => v.voiceURI === S.settings.voice) || TTS.ru[0]).name) : "Русский голос не найден — читает голос по умолчанию. На iPhone: Настройки → Универсальный доступ → Устный контент → Голоса → Русский → Милена") : (TTS.voices.length ? "Итальянский голос, латынь как есть · голос: " + esc(TTS.voices[0].name) : "Итальянский голос не найден — читаю голосом по умолчанию (на iPhone: Настройки → Универсальный доступ → Устный контент → Голоса → Italiano)")}</small></label>
         <span class="switch"><input type="checkbox" id="sAudio" ${S.settings.audio ? "checked" : ""} ${TTS.ok ? "" : "disabled"}><span></span></span></div>
       <div class="set"><label for="sAuto">Произносить автоматически<small>После ответа и на новых словах</small></label>
         <span class="switch"><input type="checkbox" id="sAuto" ${S.settings.autoplay ? "checked" : ""} ${TTS.ok ? "" : "disabled"}><span></span></span></div>
+      <div class="set"><label for="sTts">Как читать слова<small>Русское чтение — как на занятиях: ударение стоит по правилам пособия</small></label><select id="sTts"><option value="ru" ${ttsMode() === "ru" ? "selected" : ""}>по-русски, с ударением</option><option value="it" ${ttsMode() === "it" ? "selected" : ""}>итальянский голос (латынь как есть)</option></select></div>
+      ${ttsMode() === "ru" ? "<div class=\"set\"><label for=\"sStress\">Знак ударения для голоса<small>Если голос странно читает слова, выключите — он поставит ударение сам</small></label><select id=\"sStress\"><option value=\"1\" " + (S.settings.stress !== false ? "selected" : "") + ">передавать</option><option value=\"0\" " + (S.settings.stress === false ? "selected" : "") + ">не передавать</option></select></div>" : ""}
       ${voices.length > 1 ? `<div class="set"><label for="sVoice">Голос</label><select id="sVoice">${voices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === S.settings.voice ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select></div>` : ""}
       <div class="set"><label for="sRate">Скорость речи</label><select id="sRate">${[[0.7, "медленно"], [0.85, "спокойно"], [1, "обычно"]].map(([v, t]) => `<option value="${v}" ${S.settings.rate == v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="set"><label for="sGoal">Цель дня</label><select id="sGoal">${[10, 20, 30, 50].map(v => `<option value="${v}" ${S.settings.goal == v ? "selected" : ""}>${v} XP</option>`).join("")}</select></div>
@@ -886,7 +1132,9 @@ function renderStats() {
   $("#tab-stats").innerHTML = h;
   $("#sAudio").onchange = e => { S.settings.audio = e.target.checked; save(); };
   $("#sAuto").onchange = e => { S.settings.autoplay = e.target.checked; save(); };
-  const sv = $("#sVoice"); if (sv) sv.onchange = e => { S.settings.voice = e.target.value; save(); const v = TTS.voices.find(v => v.voiceURI === S.settings.voice); if (v) TTS.voices = [v, ...TTS.voices.filter(x => x !== v)]; speak(WORDS[0]); };
+  $("#sTts").onchange = e => { S.settings.tts = e.target.value; save(); renderStats(); speak(WORDS[0]); };
+  const sst = $("#sStress"); if (sst) sst.onchange = e => { S.settings.stress = e.target.value === "1"; save(); speak(byId["u1:mandibula, ae f"] || WORDS[0]); };
+  const sv = $("#sVoice"); if (sv) sv.onchange = e => { S.settings.voice = e.target.value; save(); if (ttsMode() === "it") { const v = TTS.voices.find(v => v.voiceURI === S.settings.voice); if (v) TTS.voices = [v, ...TTS.voices.filter(x => x !== v)]; } speak(WORDS[0]); };
   $("#sRate").onchange = e => { S.settings.rate = +e.target.value; save(); speak(WORDS[0]); };
   $("#sGoal").onchange = e => { S.settings.goal = +e.target.value; save(); };
   $("#sTheme").onchange = e => { S.settings.theme = e.target.value; save(); applyTheme(); };
@@ -1063,7 +1311,7 @@ function wordAnswer(w) { return `${latHTML(w)} — ${esc(w.rus)}${w.note ? `<div
 function showIntro(st) {
   const w = st.w;
   sessionFrame(`<div class="q-kind">Новое слово</div><div class="card intro"><span class="badge">${esc(UNITS[w.unit].title)}</span>
-    <div><span class="lat">${esc(w.head)}</span></div>${w.gram ? `<div class="gram">${esc(w.gram)}${w.gender ? " · " + GENDER[w.gender] + " род" : ""}</div>` : ""}
+    <div><span class="lat">${esc(accHead(w))}</span></div>${w.gram ? `<div class="gram">${esc(w.gram)}${w.gender ? " · " + GENDER[w.gender] + " род" : ""}</div>` : ""}
     <div class="ru">${esc(w.rus)}</div>${w.note ? `<div class="nt">${esc(w.note)}</div>` : ""}${speakBtn(w, "speak")}</div>`,
     `<div class="s-foot" id="foot"><div class="in"><button class="btn" id="contBtn">Понятно</button></div></div>`);
   if (S.settings.autoplay) setTimeout(() => speak(w), 250);
@@ -1092,7 +1340,7 @@ function showChoice(st) {
 function showGender(st) {
   const w = st.w;
   sessionFrame(`<div class="q-kind">${qLabel(st, "Грамматика")}</div><h2 class="q-title">Какого рода это слово?</h2>
-    <div class="prompt"><div><span class="lat big">${esc(w.head)}</span><span class="gram">, ${esc(w.gram.replace(/\s[mfn]$/, ""))}</span></div>${speakBtn(w, "speak")}</div>
+    <div class="prompt"><div><span class="lat big">${esc(accHead(w))}</span><span class="gram">, ${esc(w.gram.replace(/\s[mfn]$/, ""))}</span></div>${speakBtn(w, "speak")}</div>
     <div class="opts" id="opts">${["m", "f", "n"].map((g, i) => `<button class="opt" data-g="${g}"><span class="k">${i + 1}</span><span>${GENDER[g]} <span class="muted">(${g})</span></span></button>`).join("")}</div>`,
     `<div class="s-foot" id="foot"><div class="in"><div class="hint" style="text-align:center">m — masculinum, f — femininum, n — neutrum</div></div></div>`);
   const box = $("#opts");
@@ -1130,7 +1378,7 @@ function showMatch(st) {
   const ws_ = st.ws;
   const left = shuffle(ws_), right = shuffle(ws_);
   sessionFrame(`<div class="q-kind">Пары · закрепление</div><h2 class="q-title">Соедините пары</h2>
-    <div class="match" id="mt"><div class="col">${left.map(w => `<button class="opt lat-opt" data-id="${esc(w.id)}" data-side="l">${esc(w.head)}</button>`).join("")}</div>
+    <div class="match" id="mt"><div class="col">${left.map(w => `<button class="opt lat-opt" data-id="${esc(w.id)}" data-side="l">${esc(accHead(w))}</button>`).join("")}</div>
     <div class="col">${right.map(w => `<button class="opt" data-id="${esc(w.id)}" data-side="r">${esc(w.rus)}</button>`).join("")}</div></div>`,
     `<div class="s-foot" id="foot"><div class="in"><div class="hint" style="text-align:center">Нажмите слово слева, затем перевод справа</div></div></div>`);
   let sel = { l: null, r: null }, left_n = ws_.length, errs = 0;
@@ -2240,7 +2488,7 @@ function startFlash(list) {
     const w = order[i];
     SES.done = i; SES.queue = new Array(order.length - i);
     sessionFrame(`<div class="flash"><div class="q-kind" style="text-align:center">Карточка ${i + 1} из ${order.length}</div>
-      <div class="card fcard" id="fc"><div class="lat">${esc(w.head)}</div>${w.gram ? `<div class="gram">${esc(w.gram)}</div>` : ""}
+      <div class="card fcard" id="fc"><div class="lat">${esc(accHead(w))}</div>${w.gram ? `<div class="gram">${esc(w.gram)}</div>` : ""}
       ${shown ? `<div class="ru">${esc(w.rus)}</div>${w.note ? `<div class="hint">${esc(w.note)}</div>` : ""}` : `<div class="tap">нажмите, чтобы увидеть перевод</div>`}${speakBtn(w, "speak")}</div></div>`,
       `<div class="s-foot" id="foot"><div class="in">${shown ? `<div class="row2"><button class="btn ghost" id="fNo" style="flex:1">Не знаю</button><button class="btn" id="fYes" style="flex:1">Знаю</button></div>` : `<button class="btn ghost" id="fShow">Показать перевод</button>`}</div></div>`);
     const reveal = () => { if (!shown) { shown = true; draw(); if (S.settings.autoplay) speak(w); } };
