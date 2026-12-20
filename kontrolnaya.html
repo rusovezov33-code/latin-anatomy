@@ -2,6 +2,7 @@
 <style>:root{color-scheme:light;--bg:#f4f6f1;--ink:#172921;--soft:#516359;--line:#cbd6cc;--dark:#122d25;--mint:#d9f477;--paper:#fff;--green:#1f603f;--red:#a33c36}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}header{background:var(--dark);color:white;display:flex;align-items:center;justify-content:space-between;padding:15px max(16px,calc((100vw - 940px)/2));gap:10px}header .brand{font-weight:750}.brand span{background:var(--mint);color:var(--dark);border-radius:8px;padding:4px 8px;margin-right:8px;font-family:Georgia,serif}main{max-width:970px;margin:auto;padding:26px 15px 34px}footer{max-width:970px;margin:auto;padding:0 16px 24px;color:var(--soft);font-size:.875rem}h1,h2,h3,p{margin:0 0 .65rem}h1{font:700 clamp(2.15rem,5vw,4rem)/1.02 Georgia,serif;letter-spacing:-.03em}h2{font-size:clamp(1.25rem,3vw,1.9rem);line-height:1.27}button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:13px;background:var(--paper);min-height:48px;padding:.65rem .95rem;font-weight:650}button:hover:not(:disabled){border-color:var(--green)}button:focus-visible{outline:3px solid #927222;outline-offset:3px}button:disabled{cursor:default;opacity:1}.primary{background:var(--mint);border-color:#9bb64b;color:var(--dark)}.quiet{background:transparent;color:inherit}.hero,.question{background:var(--dark);color:#fff;border-radius:22px;padding:clamp(18px,4vw,36px)}.hero p,.question p{color:#d7e5da}.fine{color:var(--soft);font-size:.9rem}.label{font-weight:700;font-size:.88rem;color:#cce776;margin-bottom:.65rem}.toolbar,.meta,.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.meta{justify-content:space-between;margin-bottom:8px}.grid,.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid{margin-top:16px}.topic{display:block;text-align:left;width:100%;height:100%;padding:14px}.topic span{display:block;margin-top:3px;color:var(--soft);font-size:.87rem;font-weight:500}.rule,.result{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0}.spot{margin-top:17px}.answers{margin-top:12px}.option{text-align:left;overflow-wrap:anywhere;display:flex;gap:.65rem;align-items:center}.option b{border-radius:7px;background:#e8eee8;min-width:28px;text-align:center;padding:1px 5px}.option.good{border-color:var(--green);background:#e2f4e3}.option.bad{border-color:var(--red);background:#fae3e1}.option.dim{color:#526158}.response{margin-top:12px;border-left:4px solid var(--green);background:#e2f4e3;padding:10px 13px;border-radius:6px;overflow-wrap:anywhere}.response.wrong{border-color:var(--red);background:#fae3e1}.response p{margin:0}.foot{margin-top:12px}.foot .primary{margin-left:auto}progress{width:100%;height:14px;accent-color:var(--green);margin-bottom:13px}.stack{display:grid;gap:8px}a{color:var(--green)}@media(max-width:580px){.grid,.answers{grid-template-columns:1fr}main{padding-top:15px}.hero,.question{border-radius:16px}header{padding:10px 14px}.foot .primary{margin-left:0}.toolbar button{width:100%}}
 .grammar-scroll{overflow:auto;max-width:100%;margin-top:12px;border:1px solid var(--line);border-radius:11px}.grammar-table{width:100%;min-width:650px;border-collapse:collapse;font-size:.95rem;text-align:left}.grammar-table th,.grammar-table td{padding:.55rem .65rem;border-bottom:1px solid var(--line);vertical-align:top}.grammar-table thead th{background:var(--dark);color:white}.grammar-table tbody tr:nth-child(even){background:var(--bg)}.grammar-table tbody tr:last-child>*{border-bottom:0}
 .dictionary{margin-top:11px;background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:13px 15px}.dictionary h3{margin:0;font:700 1.16rem Georgia,serif}.dict-kind{font-size:.875rem;color:var(--soft);margin:.2em 0}.dictionary dl{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);gap:4px 12px;margin:6px 0 0;font-size:.95rem;overflow-wrap:anywhere}.dictionary dt{color:var(--soft)}.dictionary dd{margin:0;font-weight:650}
+.kr-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:0 0 10px}.kr-tag{font-size:.84rem;font-weight:650;color:var(--green);background:#e2f4e3;border:1px solid #b6d8ba;border-radius:999px;padding:3px 10px}.kr-btns{display:flex;flex-wrap:wrap;gap:6px}.kr-btns button{min-height:36px;padding:.32rem .72rem;font-size:.86rem;border-radius:10px}
 </style>
 <body><header><div class="brand"><span>LA</span> Латынь к контрольной</div><button id="home" class="quiet" hidden>Все темы</button></header>
 <main id="app"></main><footer>Анатомическая латынь · учебная тренировка</footer>
@@ -187,9 +188,26 @@ const records=Object.values(bank).flat(),byId=new Map(records.map(q=>[q.id,q]));
 const wordTopics=new Set(["w1","w2","w3","w45","wa","fixed"]);
 const wordList=(topic,dir)=>bank[topic].filter(q=>new RegExp("^[0-6]"+(dir==="rl"?"r":"l")+"[0-9]+$").test(q.id.split(":")[1]));
 const wordDirection=dir=>dir==="rl"?"Русский → латынь":"Латынь → русский";
+const krTopics=["ng1","ng2","ng3","ng45","fixed","agreement","long","mus"];
+const topicTitle=id=>topics.find(x=>x[0]===id)?.[2]||"";
+function krPhraseList(dir="rl"){
+ const seen=new Set(),out=[];
+ for(const t of krTopics){
+  for(const q of bank[t]){
+   const isRl=q.id.includes(":rl-")||/:[0-6]r[0-9]+$/.test(q.id)||q.id.startsWith("mus:p");
+   const isLr=q.id.includes(":lr-")||/:[0-6]l[0-9]+$/.test(q.id);
+   if(dir==="rl"?!isRl:!isLr)continue;
+   const laKey=dir==="rl"?norm(q.answer):norm(q.ask.replace(/^Переведи:\s*«|Что означает\s*«/g,"").replace(/»[?]?$/g,""));
+   if(seen.has(laKey))continue;
+   seen.add(laKey);
+   out.push(q);
+  }
+ }
+ return out;
+}
 
 const STORAGE="latin.kontrolnaya.v1";
-let saved={ok:[],bad:[],active:null};
+let saved={ok:[],bad:[],active:null,kr:null};
 try{const x=JSON.parse(localStorage.getItem(STORAGE));if(x&&Array.isArray(x.ok)&&Array.isArray(x.bad))saved=x;}catch{}
 const persist=()=>{try{localStorage.setItem(STORAGE,JSON.stringify(saved));}catch{}};
 function makeEntry(q){return {id:q.id,choices:shuffle([q.answer,...rankedWrong(q)])};}
@@ -216,8 +234,13 @@ function covered(id){return bank[id].filter(q=>saved.ok.includes(q.id)).length;}
 function homeView(){
  root(false);
  const hero=dom("section",null,"hero");hero.append(dom("div","АНАТОМИЧЕСКАЯ ЛАТЫНЬ","label"),dom("h1","Латынь к контрольной"),dom("p","Вспомни правило, выбери ответ и сразу проверь, почему он подходит. Четыре уровня: от слов до длинных терминов."));
- const actions=dom("div",null,"toolbar");actions.append(btn("Начать с простого",()=>route(0),"primary"));
- if(saved.active?.items?.length)actions.append(btn("Продолжить раунд",()=>play(),"quiet"));
+ const actions=dom("div",null,"toolbar");
+ const krHasProgress=saved.kr?.items?.length&&saved.kr.index<saved.kr.items.length;
+ const krCount=krPhraseList("rl").length,krMod10=krCount%10,krMod100=krCount%100,krWord=krMod10===1&&krMod100!==11?"словосочетание":krMod10>=2&&krMod10<=4&&(krMod100<12||krMod100>14)?"словосочетания":"словосочетаний";
+ const krBtnLabel=krHasProgress?"Подготовка к КР · продолжить ("+(saved.kr.index+1)+" / "+saved.kr.items.length+")":"Подготовка к КР · "+krCount+" "+krWord+" подряд";
+ actions.append(btn(krBtnLabel,()=>openKr(),"primary"));
+ actions.append(btn("Начать с простого",()=>route(0),"quiet"));
+ if(saved.active?.items?.length&&saved.active.topic!=="kr")actions.append(btn("Продолжить раунд",()=>play(),"quiet"));
  if(saved.bad.length)actions.append(btn("Повторить ошибки ("+saved.bad.length+")",()=>start(pack(saved.bad.map(id=>byId.get(id)).filter(Boolean),15),"Работа над ошибками"),"quiet"));
  hero.append(actions);el.append(hero);
  const grammar=dom("section",null,"rule");grammar.append(dom("h2","Правила и таблицы"),dom("p","Склонения и образование слов удобно повторить отдельно, потом сразу проверить себя."));
@@ -264,7 +287,17 @@ function startWords(topic,dir){
  const title=topics.find(x=>x[0]===topic)[2];
  start(wordList(topic,dir),title+" · "+wordDirection(dir),null,topic,dir);
 }
-function start(list,title,level=null,topic=null,dir=null){if(!list.length){homeView();return;}saved.active={title,level,topic,dir,index:0,correct:0,picked:null,miss:[],items:list.map(makeEntry)};persist();play();}
+function startKr(dir="rl",order="seq"){
+ const base=krPhraseList(dir);
+ const list=order==="mix"?shuffle(base):base;
+ const run={title:"Подготовка к КР · "+wordDirection(dir),level:null,topic:"kr",dir,order,index:0,correct:0,picked:null,miss:[],items:list.map(makeEntry)};
+ saved.kr=run;saved.active=run;persist();play();
+}
+function openKr(){
+ if(saved.kr?.items?.length&&saved.kr.index<saved.kr.items.length){saved.active=saved.kr;persist();play();return;}
+ startKr("rl","seq");
+}
+function start(list,title,level=null,topic=null,dir=null){if(!list.length){homeView();return;}saved.active={title,level,topic,dir,index:0,correct:0,picked:null,miss:[],items:list.map(makeEntry)};if(topic==="kr")saved.kr=saved.active;persist();play();}
 function toggle(a,id,on){return on?unique([...a,id]):a.filter(x=>x!==id);}
 const caseNames={"Nom. Sg.":"Nom. ед. ч. (именительный)","Nom. Pl.":"Nom. мн. ч. (именительный)","Gen. Sg.":"Gen. ед. ч. (родительный)","Gen. Pl.":"Gen. мн. ч. (родительный)"};
 function dictionaryCard(info){
@@ -290,10 +323,25 @@ function answer(value,q){
 }
 function play(){
  const run=saved.active;if(!run){homeView();return;}
+ if(run.topic==="kr")saved.kr=run;
  if(run.index>=run.items.length){finish(run);return;}
  const row=run.items[run.index],q=byId.get(row.id);if(!q){saved.active=null;persist();homeView();return;}
  root(true);
  const meta=dom("div",null,"meta");meta.append(dom("strong",run.title),dom("span",(run.index+1)+" / "+run.items.length,"fine"));const bar=dom("progress");bar.max=run.items.length;bar.value=run.index+(run.picked!==null?1:0);bar.setAttribute("aria-label","Прогресс раунда");el.append(meta,bar);
+ if(run.topic==="kr"){
+  const krBar=dom("div",null,"kr-bar");
+  const secTitle=topicTitle(q.topic);
+  if(secTitle)krBar.append(dom("span",secTitle,"kr-tag"));
+  const kb=dom("div",null,"kr-btns");
+  const nextDir=run.dir==="lr"?"rl":"lr";
+  const nextOrd=run.order==="mix"?"seq":"mix";
+  kb.append(
+   btn(nextDir==="lr"?"Лат → Рус":"Рус → Лат",()=>startKr(nextDir,run.order||"seq")),
+   btn(nextOrd==="mix"?"Перемешать":"По порядку",()=>startKr(run.dir||"rl",nextOrd)),
+   btn("Сначала",()=>startKr(run.dir||"rl",run.order||"seq"))
+  );
+  krBar.append(kb);el.append(krBar);
+ }
  const panel=dom("section",null,"question");panel.append(dom("div","ВЫБЕРИ ОДИН ОТВЕТ","label"),dom("h2",q.ask));el.append(panel);
  const info=cards.get(q.id),showWord=info&&/:[0-6]l[0-9]+$/.test(q.id);
  if(showWord)el.append(dictionaryCard(info));
@@ -311,13 +359,14 @@ function finish(run){
  const a=dom("div",null,"toolbar");
  if(run.miss.length)a.append(btn("Повторить ошибки раунда",()=>start(run.miss.map(id=>byId.get(id)).filter(Boolean),"Ошибки раунда"),"primary"));
  if(run.level!==null&&run.level<3)a.append(btn("Следующий уровень",()=>route(run.level+1),run.miss.length?"":"primary"));
- if(run.dir)a.append(btn(wordDirection(run.dir==="lr"?"rl":"lr"),()=>startWords(run.topic,run.dir==="lr"?"rl":"lr"),""));
+ if(run.topic==="kr"){saved.kr=null;persist();const nextDir=run.dir==="lr"?"rl":"lr";a.append(btn(wordDirection(nextDir),()=>startKr(nextDir,run.order||"seq"),""),btn("Пройти заново (вперемешку)",()=>startKr(run.dir||"rl","mix"),""));}
+ else if(run.dir)a.append(btn(wordDirection(run.dir==="lr"?"rl":"lr"),()=>startWords(run.topic,run.dir==="lr"?"rl":"lr"),""));
  else if(run.topic)a.append(btn("Ещё задания по теме",()=>start(getBatch(run.topic),run.title,null,run.topic),""));
  a.append(btn("Все темы",()=>{saved.active=null;persist();homeView();}));el.append(a);
 }
 home.addEventListener("click",homeView);
 document.addEventListener("keydown",e=>{if(/^[1-4]$/.test(e.key)&&!e.altKey&&!e.ctrlKey&&!e.metaKey){el.querySelectorAll(".option")[Number(e.key)-1]?.click();}});
-if(typeof module!=="undefined")module.exports={bank,topics,rankedWrong,norm,wordList,upgradeVocabulary,dictionaryInfo,cards,termParts};
+if(typeof module!=="undefined")module.exports={bank,topics,rankedWrong,norm,wordList,upgradeVocabulary,dictionaryInfo,cards,termParts,krPhraseList,startKr,openKr};
 homeView();
 
 </script></body></html>
