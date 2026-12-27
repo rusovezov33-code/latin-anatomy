@@ -1,5 +1,5 @@
 /* Латинская анатомия — service worker. Bump VERSION on every release. */
-const VERSION = "v21-kr-phrases-2026-12-21";
+const VERSION = "v22-klin-2026-12-27";
 const CACHE = "latin-anatomy-" + VERSION;
 const ASSETS = [
   "./",
@@ -39,6 +39,7 @@ self.addEventListener("fetch", (e) => {
 
   // The control-prep trainer is independent of the cached PWA shell.
   if (url.pathname === new URL("./kontrolnaya.html", self.location.href).pathname) return;
+  if (url.pathname === new URL("./klinika.html", self.location.href).pathname) return;
 
   // Page navigations: serve the cached app shell (works offline), refresh in background.
   if (req.mode === "navigate") {

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f9e5b">
+<title>Клиническая терминология · латынь</title>
+<style>
+:root{
+  --bg:#f6f6f3;--surface:#ffffff;--surface2:#f0f0ec;--line:#e4e4df;--text:#1f2120;--muted:#6f726f;
+  --accent:#2f9e5b;--accent-ink:#ffffff;--accent-soft:#e3f3e9;--accent-dark:#23804a;
+  --bad:#c8493f;--bad-soft:#fbe9e7;--warn:#8a5a10;--warn-soft:#fff4df;--lat:#1d4f86;
+  --radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#121413;--surface:#1b1e1c;--surface2:#232725;--line:#2e3330;--text:#ebecea;--muted:#9aa09c;
+  --accent:#3bb06a;--accent-ink:#0d1a12;--accent-soft:#1c3326;--accent-dark:#2e9257;--bad:#e2685e;--bad-soft:#3a2220;--warn:#f0c27a;--warn-soft:#3a2e18;--lat:#9cc3ef;--shadow:none;}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent-dark)}
+.wrap{max-width:720px;margin:0 auto;padding:calc(12px + var(--safe-t)) 14px calc(28px + var(--safe-b))}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top a{text-decoration:none;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+h1{font-size:1.35rem;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.tab{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-weight:700}
+.tab[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.btn{min-height:46px;padding:0 14px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--line)}
+.btn.bad{background:var(--bad);color:#fff}
+input[type=search],input[type=text]{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 12px}
+.lat{font-family:var(--serif);color:var(--lat);font-size:1.15rem}
+.item{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.num{color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:.78rem;font-weight:700;background:var(--accent-soft);color:var(--accent-dark);border-radius:999px;padding:2px 8px;margin-left:6px}
+.muted{color:var(--muted)}
+.flash{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:18px}
+.flash .big{font-size:1.55rem}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2)}
+.opt.ok{background:var(--accent-soft);border-color:var(--accent)}
+.opt.no{background:var(--bad-soft);border-color:var(--bad)}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-size:.82rem}
+.score{font-weight:700}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="./">← Латынь</a></div>
+  <h1>🏥 Клиническая терминология</h1>
+  <p class="lead">ДЗ на 28.12: слова §115 и 6 слов с занятия, суффиксы, упражнение §116, часть II. Учебник Чернявского.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" data-tab="words" aria-selected="true">Слова</button>
+    <button class="tab" data-tab="suf" aria-selected="false">Суффиксы</button>
+    <button class="tab" data-tab="ex" aria-selected="false">§116 ч. II</button>
+    <button class="tab" data-tab="hard" aria-selected="false">Сложные</button>
+  </div>
+  <div id="view"></div>
+</div>
+<script>
+const DATA = {"words": [{"n": "1", "lat": "abscessus, us m", "ru": "абсцесс, нарыв, гнойник", "extra": false}, {"n": "2", "lat": "acūtus, a, um", "ru": "острый", "extra": false}, {"n": "3", "lat": "benignus, a, um", "ru": "доброкачественный", "extra": false}, {"n": "4", "lat": "cancer, cri m", "ru": "рак (неспецифическое злокачественное новообразование)", "extra": false}, {"n": "5", "lat": "cancerosus, a, um", "ru": "раковый", "extra": false}, {"n": "6", "lat": "caries, ei f", "ru": "кариес (костоеда)", "extra": false}, {"n": "7", "lat": "chronicus, a, um", "ru": "хронический", "extra": false}, {"n": "8", "lat": "colĭca, ae f", "ru": "(греч.) колика (внезапные приступы боли в животе)", "extra": false}, {"n": "9", "lat": "coma, ătis n", "ru": "(греч.) кома (бессознательное состояние)", "extra": false}, {"n": "10", "lat": "comatosus, a, um", "ru": "коматозный", "extra": false}, {"n": "11", "lat": "cysta, ae f", "ru": "(греч.) киста (патологическая полость в органе)", "extra": false}, {"n": "12", "lat": "cystosus, a, um", "ru": "кистозный", "extra": false}, {"n": "13", "lat": "diabētes, ae m", "ru": "(греч.) диабет", "extra": false}, {"n": "14", "lat": "diabeticus, a, um", "ru": "диабетический", "extra": false}, {"n": "15", "lat": "diffūsus, a, um", "ru": "диффузный (разлитой, распространенный)", "extra": false}, {"n": "16", "lat": "eczĕma, ătis n", "ru": "(греч.) экзема (лишай)", "extra": false}, {"n": "17", "lat": "fractura, ae f", "ru": "перелом", "extra": false}, {"n": "18", "lat": "gangraena, ae f", "ru": "(греч.) гангрена (вид некроза — омертвление ткани)", "extra": false}, {"n": "19", "lat": "gangraenosus, a, um", "ru": "гангренозный", "extra": false}, {"n": "20", "lat": "glaucoma, ătis n", "ru": "глаукома", "extra": false}, {"n": "21", "lat": "hernia, ae f", "ru": "грыжа", "extra": false}, {"n": "22", "lat": "hernialis, e", "ru": "грыжевой", "extra": false}, {"n": "23", "lat": "ictĕrus, i m", "ru": "(греч.) желтуха", "extra": false}, {"n": "24", "lat": "ileus, i m", "ru": "(греч.) кишечная непроходимость", "extra": false}, {"n": "25", "lat": "infantīlis, e", "ru": "инфантильный, детский", "extra": false}, {"n": "26", "lat": "infectio, onis f", "ru": "инфекция", "extra": false}, {"n": "27", "lat": "infectiosus, a, um", "ru": "инфекционный", "extra": false}, {"n": "28", "lat": "inflammatio, onis f", "ru": "воспаление", "extra": false}, {"n": "29", "lat": "juvenīlis, e", "ru": "ювенильный", "extra": false}, {"n": "30", "lat": "malignus, a, um", "ru": "злокачественный", "extra": false}, {"n": "31", "lat": "morbus, i m", "ru": "болезнь", "extra": false}, {"n": "32", "lat": "oedema, ătis n", "ru": "отек", "extra": false}, {"n": "33", "lat": "paralȳsis, is f", "ru": "(греч.) паралич", "extra": false}, {"n": "34", "lat": "paralȳticus, a, um", "ru": "паралитический", "extra": false}, {"n": "35", "lat": "parĕsis, is f", "ru": "(греч.) парез (неполный паралич)", "extra": false}, {"n": "36", "lat": "pneumonia, ae f", "ru": "(греч.) пневмония (воспаление легких)", "extra": false}, {"n": "37", "lat": "senilis, e", "ru": "сенильный, старческий", "extra": false}, {"n": "38", "lat": "spasmus, i m", "ru": "(греч.) спазм, судорога", "extra": false}, {"n": "39", "lat": "spasticus, a, um", "ru": "спастический, судорожный", "extra": false}, {"n": "40", "lat": "trauma, ătis n", "ru": "(греч.) травма", "extra": false}, {"n": "41", "lat": "traumaticus, a, um", "ru": "травматический", "extra": false}, {"n": "42", "lat": "ulcus, ĕris n", "ru": "язва", "extra": false}, {"n": "43", "lat": "ulcerosus, a, um", "ru": "язвенный", "extra": false}, {"n": "44", "lat": "varix, icis m/f", "ru": "варикс (венозный узел, расширенная вена)", "extra": false}, {"n": "45", "lat": "varicosus, a, um", "ru": "варикозный", "extra": false}, {"n": "46", "lat": "volvulus, i m", "ru": "заворот кишок", "extra": false}, {"n": "1", "lat": "amputatio, ōnis f", "ru": "ампутация, удаление дистальной части органа", "extra": true}, {"n": "2", "lat": "contusio, ōnis f", "ru": "ушиб", "extra": true}, {"n": "3", "lat": "resectio, ōnis f", "ru": "иссечение части органа", "extra": true}, {"n": "4", "lat": "transplantatio, ōnis f", "ru": "пересадка органа", "extra": true}, {"n": "5", "lat": "tremor, ōris m", "ru": "дрожание", "extra": true}, {"n": "6", "lat": "tumor, ōris m", "ru": "опухоль", "extra": true}], "suffixes": [{"s": "−ul− (us, a, um)", "m": "уменьшительность (деминутив)", "ex": "globulus — шарик; frenulum — уздечка"}, {"s": "−cul− (us, a, um)", "m": "уменьшительность", "ex": "canaliculus — каналец; auricula — ушко"}, {"s": "−ol− (us, a, um)", "m": "уменьшительность", "ex": "bronchiolus — бронхиола"}, {"s": "−ell− (us, a, um)", "m": "уменьшительность", "ex": "lamella — пластинка, пластиночка; cerebellum — мозжечок"}, {"s": "−ill− (us, a, um)", "m": "уменьшительность", "ex": "mammilla — грудной сосок"}, {"s": "−io (−tio, −sio, −xio)", "m": "действие, процесс", "ex": "flexio — сгибание; transsudatio — транссудация"}, {"s": "−or (−tor, −sor, −xor)", "m": "предмет (орган, инструмент, прибор), которым производится действие; лицо, осуществляющее деятельность", "ex": "m. flexor — мышца-сгибатель; extractor — экстрактор (инструмент)"}, {"s": "−ura (−tura, −sura, −xura)", "m": "результат действия", "ex": "ruptura — разрыв; flexura — изгиб"}, {"s": "−osus (a, um)", "m": "характеризуемый или богатый признаком, указанным производящей основой", "ex": "squamosus — чешуйчатый; fibrosus — фиброзный, волокнистый; infectiosus — инфекционный"}, {"s": "−al− (−ar−) (is, e)", "m": "принадлежащий или относящийся к тому, что названо производящей основой", "ex": "coronalis — венечный; clavicularis — ключичный"}, {"s": "−ic− (us, a, um)", "m": "принадлежащий или относящийся к тому, что названо производящей основой", "ex": "thoracicus — грудной; gastricus — желудочный"}, {"s": "−e− (us, a, um)", "m": "принадлежащий или относящийся к тому, что названо производящей основой", "ex": "pharyngeus — глоточный; peroneus — малоберцовый"}, {"s": "−in− (us, a, um)", "m": "принадлежащий или относящийся к тому, что названо производящей основой", "ex": "palatinus — небный; uterinus — маточный"}, {"s": "−ide− (us, a, um)", "m": "похожий на то, что названо основой слова", "ex": "rhomboideus — ромбовидный; deltoideus — дельтовидный"}, {"s": "−form− (is, e)", "m": "похожий на то, что названо основой слова", "ex": "cruciformis — крестообразный"}, {"s": "−fer (a, um)", "m": "несущий то, что названо производящей основой", "ex": "seminifer — семенной (семеносный); sudorifer — потовой"}, {"s": "−phor− (us, a, um)", "m": "несущий то, что названо производящей основой", "ex": "oophorus — яйценосный (oophoron — яичник)"}, {"s": "−gen− (us, a, um)", "m": "1) порождающий, производящий, вызывающий то, что названо основой; 2) порождаемый, вызываемый, обусловленный тем, что названо основой", "ex": "cancerogenus — канцерогенный, вызывающий рак; enterogenus — энтерогенный, обусловленный заболеванием кишечника"}, {"s": "−itis", "m": "воспалительное заболевание, воспаление", "ex": "hepatitis — гепатит (воспаление печени)"}], "ex": [{"n": "1", "ru": "Печеночная кома", "lat": "coma hepaticum", "note": "coma, ătis n — кома; hepaticus, a, um — печеночный. Прилагательное согласовано в среднем роде: hepaticum. Суффикс −ic−: относящийся к печени."}, {"n": "2", "ru": "Лимфогенная киста шеи", "lat": "cysta lymphogĕna colli", "note": "cysta, ae f — киста; суффикс −gen− (us, a, um): lymphogĕna — лимфогенная. Суффикс −gen− в §113 имеет два смысла: «порождающий» и «обусловленный тем, что названо основой». collum, i n — шея, род. п. colli. ⚠ В указателе Чернявского «шея, шейка» = collum, i n; cervix, icis f. Поэтому возможен и вариант cysta lymphogĕna cervicis. Для «шеи» как области тела взят colli."}, {"n": "3", "ru": "Поперечный перелом", "lat": "fractura transversa", "note": "fractura, ae f — перелом; transversus, a, um — поперечный. Суффикс −ura в слове fractura обозначает результат действия (так в §113)."}, {"n": "4", "ru": "Продольный перелом", "lat": "fractura longitudinalis", "note": "fractura, ae f — перелом; longitudinalis, e — продольный. Суффикс −al−: принадлежащий или относящийся к тому, что названо основой."}, {"n": "5", "ru": "Диффузный абсцесс", "lat": "abscessus diffūsus", "note": "abscessus, us m — абсцесс; diffūsus, a, um — диффузный. Прилагательное мужского рода: diffūsus."}, {"n": "6", "ru": "Диабетическая кома", "lat": "coma diabeticum", "note": "coma, ătis n — кома; diabeticus, a, um — диабетический. Средний род: diabeticum. Суффикс −ic−."}, {"n": "7", "ru": "Варикозная язва", "lat": "ulcus varicosum", "note": "ulcus, ĕris n — язва; varicosus, a, um — варикозный. Средний род: varicosum. Суффикс −ōsus: характеризуемый признаком."}, {"n": "8", "ru": "Вывих зуба", "lat": "luxatio dentis", "note": "luxatio, ōnis f — вывих; dens, dentis m — зуб, род. п. dentis. Суффикс −io: действие, процесс."}, {"n": "9", "ru": "Хроническая язва", "lat": "ulcus chronicum", "note": "ulcus, ĕris n — язва; chronicus, a, um — хронический. Средний род: chronicum. Суффикс −ic−."}, {"n": "10", "ru": "Бедренная грыжа", "lat": "hernia femoralis", "note": "hernia, ae f — грыжа; femoralis, e — бедренный. Именно hernia femoralis есть в упражнениях учебника. Суффикс −al−."}, {"n": "11", "ru": "Диафрагмальная грыжа", "lat": "hernia diaphragmatica", "note": "hernia, ae f — грыжа; diaphragmaticus, a, um — диафрагмальный. В указателе Чернявского «диафрагмальный» = phrenicus, a, um; diaphragmaticus, a, um. Суффикс −ic−."}, {"n": "12", "ru": "Грыжа белой линии", "lat": "hernia lineae albae", "note": "hernia, ae f — грыжа; linea, ae f — линия, род. п. lineae; albus, a, um — белый, род. п. ж. р. albae. Та же форма стоит в §116, часть I: hernia lineae albae."}, {"n": "13", "ru": "Киста зубная апикальная", "lat": "cysta dentalis apicalis", "note": "cysta, ae f — киста; dentalis, e — зубной; apicalis, e — апикальный, верхушечный. Оба определения — прилагательные. В §116, часть I та же киста названа cysta apicalis dentium («зубная» там передана родительным падежом dentium)."}, {"n": "14", "ru": "Острый кариес зуба", "lat": "caries acuta dentis", "note": "caries, ei f — кариес; acūtus, a, um — острый, женский род acuta; dens, dentis m — зуб, род. п. dentis."}, {"n": "15", "ru": "Острая дуоденальная непроходимость", "lat": "ileus acutus duodenalis", "note": "ileus, i m — кишечная непроходимость; acūtus, a, um — острый, мужской род acutus; duodenalis, e — дуоденальный. ⚠ В учебнике позже встречается сочетание ileus duodeni (непроходимость двенадцатиперстной кишки) — там «дуоденальная» передано родительным падежом duodēnum, i n. В задании стоит прилагательное «дуоденальная», поэтому дан вариант с duodenalis."}, {"n": "16", "ru": "Гипертоническая болезнь", "lat": "morbus hypertonicus", "note": "morbus, i m — болезнь; hypertonicus, a, um — гипертонический. Суффикс −ic−. ⚠ Отдельной словарной статьи hypertonicus в словаре Чернявского не найдено; форма согласована по образцу isotonicus, a, um («изотонический»), которое в словаре есть."}, {"n": "17", "ru": "Фиброзное воспаление", "lat": "inflammatio fibrosa", "note": "inflammatio, onis f — воспаление; fibrōsus, a, um — фиброзный, волокнистый. Женский род: fibrosa. Суффикс −io: действие, процесс; суффикс −ōsus: характеризуемый признаком."}]};
+const KEY = "latin-klin-hard-v1";
+const view = document.getElementById("view");
+let tab = "words";
+let mode = "list";
+let dir = "lr";
+let deck = [];
+let idx = 0;
+let flipped = false;
+let quiz = null;
+
+function hard(){ try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){ return []; } }
+function setHard(a){ localStorage.setItem(KEY, JSON.stringify(a)); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+function norm(s){
+  return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ё/g,"е").replace(/[−–—-]/g,"").replace(/\s+/g," ").trim();
+}
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function wordId(w){ return w.extra ? "x"+w.n : "s"+w.n; }
+
+function render(){
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab===tab ? "true":"false"));
+  if(tab==="words") renderWords();
+  else if(tab==="suf") renderSuf();
+  else if(tab==="ex") renderEx();
+  else renderHard();
+}
+
+function renderWords(){
+  if(mode==="cards") return renderCards(DATA.words, "words");
+  if(mode==="quiz") return renderQuiz();
+  const hardSet = new Set(hard());
+  view.innerHTML = `<div class="card">
+    <b>52 слова для индивидуального опроса</b>
+    <p class="muted">46 слов §115 и 6 дополнительных слов из ДЗ. Учите полную словарную форму.</p>
+    <div class="row">
+      <button class="btn" id="toCards">Карточки</button>
+      <button class="btn ghost" id="toQuizLR">Тест: латынь → русский</button>
+      <button class="btn ghost" id="toQuizRL">Тест: русский → латынь</button>
+    </div>
+    <input type="search" id="q" placeholder="Поиск по слову или переводу" autocomplete="off">
+  </div>
+  <div class="card" id="list"></div>`;
+  const draw = (q) => {
+    const nq = norm(q||"");
+    const rows = DATA.words.filter(w => !nq || norm(w.lat+" "+w.ru).includes(nq));
+    document.getElementById("list").innerHTML = rows.map(w => `<div class="item"><div class="num">${esc(w.n)}</div><div><div class="lat">${esc(w.lat)}</div><div>${esc(w.ru)}${w.extra?'<span class="tag">из ДЗ</span>':''}${hardSet.has(wordId(w))?'<span class="tag">сложное</span>':''}</div></div></div>`).join("") || `<p class="muted">Ничего не найдено.</p>`;
+  };
+  draw("");
+  document.getElementById("q").oninput = e => draw(e.target.value);
+  document.getElementById("toCards").onclick = () => { mode="cards"; dir="lr"; deck=shuffle(DATA.words); idx=0; flipped=false; render(); };
+  document.getElementById("toQuizLR").onclick = () => startQuiz("words","lr");
+  document.getElementById("toQuizRL").onclick = () => startQuiz("words","rl");
+}
+
+function renderCards(list, backTab){
+  if(!deck.length) deck = list.slice();
+  const w = deck[idx];
+  const front = dir==="lr" ? w.lat : w.ru;
+  const back = dir==="lr" ? w.ru : w.lat;
+  const id = wordId(w);
+  const marked = hard().includes(id);
+  view.innerHTML = `<div class="card flash" id="flip">
+      <div class="muted">${idx+1} / ${deck.length}${w.extra?" · из ДЗ":""}</div>
+      <div class="${flipped && dir==="rl" || !flipped && dir==="lr" ? "lat big" : "big"}">${esc(flipped ? back : front)}</div>
+      <div class="muted">${flipped ? "ответ" : "нажмите, чтобы открыть"}</div>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="prev">Назад</button>
+      <button class="btn" id="next">Дальше</button>
+      <button class="btn ghost" id="swap">${dir==="lr" ? "Сейчас: латынь → русский" : "Сейчас: русский → латынь"}</button>
+      <button class="btn ${marked?"bad":"ghost"}" id="mark">${marked ? "Убрать из сложных" : "В сложные"}</button>
+      <button class="btn ghost" id="backList">К списку</button>
+    </div>`;
+  document.getElementById("flip").onclick = () => { flipped = !flipped; render(); };
+  document.getElementById("prev").onclick = () => { idx = (idx-1+deck.length)%deck.length; flipped=false; render(); };
+  document.getElementById("next").onclick = () => { idx = (idx+1)%deck.length; flipped=false; render(); };
+  document.getElementById("swap").onclick = () => { dir = dir==="lr" ? "rl" : "lr"; flipped=false; render(); };
+  document.getElementById("mark").onclick = () => {
+    let h = hard();
+    h = h.includes(id) ? h.filter(x => x!==id) : h.concat([id]);
+    setHard(h); render();
+  };
+  document.getElementById("backList").onclick = () => { mode="list"; tab=backTab; render(); };
+}
+
+function startQuiz(kind, direction){
+  mode = "quiz";
+  dir = direction;
+  const pool = kind==="suf" ? DATA.suffixes.map((s,i)=>({n:String(i+1), lat:s.s, ru:s.m, extra:false, suf:true})) : DATA.words;
+  quiz = { kind, items: shuffle(pool), i: 0, ok: 0, picked: null };
+  render();
+}
+
+function renderQuiz(){
+  const q = quiz;
+  if(q.i >= q.items.length){
+    view.innerHTML = `<div class="card"><b>Готово</b><p class="score">${q.ok} из ${q.items.length}</p><button class="btn" id="again">Ещё раз</button> <button class="btn ghost" id="back">К списку</button></div>`;
+    document.getElementById("again").onclick = () => startQuiz(q.kind, dir);
+    document.getElementById("back").onclick = () => { mode="list"; quiz=null; render(); };
+    return;
+  }
+  const item = q.items[q.i];
+  const prompt = dir==="rl" && q.kind!=="suf" ? item.ru : item.lat;
+  const answer = dir==="rl" && q.kind!=="suf" ? item.lat : item.ru;
+  const pool = q.kind==="suf" ? DATA.suffixes.map(s=>s.m) : DATA.words.map(w => dir==="rl" ? w.lat : w.ru);
+  let opts = shuffle(pool.filter(x => x!==answer)).slice(0,3).concat([answer]);
+  if(!q.opts || q.optsFor !== q.i){ q.opts = shuffle(opts); q.optsFor = q.i; }
+  view.innerHTML = `<div class="card">
+    <div class="muted">${q.i+1} / ${q.items.length} · верно ${q.ok}</div>
+    <div class="${dir==="rl" && q.kind!=="suf" ? "" : "lat"}" style="font-size:1.4rem;margin:8px 0 12px">${esc(prompt)}</div>
+    <div class="opts">${q.opts.map(o => {
+      let cls = "opt";
+      if(q.picked){
+        if(o===answer) cls += " ok";
+        else if(o===q.picked) cls += " no";
+      }
+      return `<button class="${cls}" data-o="${esc(o)}">${esc(o)}</button>`;
+    }).join("")}</div>
+    ${q.picked ? `<div class="row"><button class="btn" id="nx">Дальше</button></div>` : ""}
+  </div>`;
+  view.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+    if(q.picked) return;
+    q.picked = b.dataset.o;
+    if(q.picked === answer) q.ok++;
+    else if(q.kind!=="suf"){
+      const id = wordId(item);
+      const h = hard();
+      if(!h.includes(id)) setHard(h.concat([id]));
+    }
+    render();
+  });
+  const nx = document.getElementById("nx");
+  if(nx) nx.onclick = () => { q.i++; q.picked=null; q.opts=null; render(); };
+}
+
+function renderSuf(){
+  if(mode==="quiz" && quiz && quiz.kind==="suf") return renderQuiz();
+  view.innerHTML = `<div class="card">
+    <b>19 суффиксов §112–113</b>
+    <p class="warn">Сверьте список с суффиксами, которые разбирали в тетради на занятии. В файле ДЗ списка с пары нет.</p>
+    <div class="row"><button class="btn" id="sufQuiz">Тест: значение суффикса</button></div>
+    <table><thead><tr><th>Суффикс</th><th>Значение</th><th>Примеры</th></tr></thead><tbody>
+    ${DATA.suffixes.map(s => `<tr><td class="lat">${esc(s.s)}</td><td>${esc(s.m)}</td><td>${esc(s.ex)}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="muted">Деминутив сохраняет род исходного слова. Если основа на −l или −r, −al− переходит в −ar−. −itis бывает только в составе производного: hepatītis — гепатит.</p>
+  </div>`;
+  document.getElementById("sufQuiz").onclick = () => startQuiz("suf","lr");
+}
+
+function renderEx(){
+  view.innerHTML = `<div class="card"><b>17 терминов §116, часть II</b><p class="muted">Напишите по-латыни. Знаки долготы можно не ставить. Порядок: существительное, затем согласованное прилагательное.</p></div>` +
+    DATA.ex.map(e => `<div class="card" data-ex="${esc(e.n)}">
+      <div class="muted">${esc(e.n)}.</div>
+      <b>${esc(e.ru)}</b>
+      <input type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="по-латыни" aria-label="Перевод: ${esc(e.ru)}">
+      <div class="row"><button class="btn ghost check">Проверить</button><button class="btn ghost show">Показать ответ</button></div>
+      <div class="res"></div>
+    </div>`).join("");
+  view.querySelectorAll("[data-ex]").forEach(card => {
+    const e = DATA.ex.find(x => x.n === card.dataset.ex);
+    const input = card.querySelector("input");
+    const res = card.querySelector(".res");
+    const paint = (showOnly) => {
+      const typed = norm(input.value);
+      const ok = typed === norm(e.lat) || (e.n==="2" && typed === norm("cysta lymphogĕna cervicis"));
+      const warn = e.note.includes("⚠");
+      let html = "";
+      if(!showOnly){
+        html += ok ? `<p class="score">Верно.</p>` : `<p>Пока не совпало.</p>`;
+      }
+      html += `<p>Ответ: <span class="lat">${esc(e.lat)}</span></p><p>${esc(e.note)}</p>`;
+      if(e.n==="2") html += `<p class="muted">Допустимый вариант: <span class="lat">cysta lymphogĕna cervicis</span>.</p>`;
+      res.innerHTML = html;
+    };
+    card.querySelector(".check").onclick = () => paint(false);
+    card.querySelector(".show").onclick = () => paint(true);
+    input.addEventListener("keydown", ev => { if(ev.key==="Enter") paint(false); });
+  });
+}
+
+function renderHard(){
+  const ids = hard();
+  const rows = DATA.words.filter(w => ids.includes(wordId(w)));
+  if(!rows.length){
+    view.innerHTML = `<div class="card"><b>Сложных слов пока нет</b><p class="muted">Отметьте слово на карточке или ошибитесь в тесте — оно появится здесь.</p></div>`;
+    return;
+  }
+  view.innerHTML = `<div class="card"><b>${rows.length} сложных</b><div class="row"><button class="btn" id="hardCards">Карточки сложных</button><button class="btn ghost" id="clearHard">Очистить</button></div>
+    ${rows.map(w => `<div class="item"><div class="num">${esc(w.n)}</div><div><div class="lat">${esc(w.lat)}</div><div>${esc(w.ru)}</div></div></div>`).join("")}
+  </div>`;
+  document.getElementById("hardCards").onclick = () => { tab="words"; mode="cards"; deck=shuffle(rows); idx=0; flipped=false; render(); };
+  document.getElementById("clearHard").onclick = () => { setHard([]); render(); };
+}
+
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab=b.dataset.tab; mode="list"; quiz=null; render(); });
+render();
+</script>
+</body>
+</html>
